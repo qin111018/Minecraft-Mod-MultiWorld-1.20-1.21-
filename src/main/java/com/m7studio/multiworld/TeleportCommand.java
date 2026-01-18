@@ -107,11 +107,44 @@ public class TeleportCommand {
             return 0;
         }
         
+        // 获取安全出生点，确保玩家不会传送到虚空
+        net.minecraft.core.BlockPos spawnPos = targetLevel.getSharedSpawnPos();
+        
+        // 查找安全的地面位置
+        net.minecraft.core.BlockPos safePos = findSafeSpawnPosition(targetLevel, spawnPos);
+        
         // 传送到目标世界的安全位置
-        player.teleportTo(targetLevel, player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+        player.teleportTo(targetLevel, 
+            safePos.getX() + 0.5, 
+            safePos.getY() + 1.0, 
+            safePos.getZ() + 0.5, 
+            player.getYRot(), 
+            player.getXRot());
+            
         
         source.sendSuccess(() -> Component.literal("成功传送到世界 " + worldConfig.getDisplayName()), true);
         return 1;
+    }
+    
+    private static net.minecraft.core.BlockPos findSafeSpawnPosition(ServerLevel level, net.minecraft.core.BlockPos pos) {
+        // 从出生点开始向下查找安全的地面位置
+        int x = pos.getX();
+        int z = pos.getZ();
+        int y = level.getMaxBuildHeight();
+        
+        // 向下查找第一个非空气方块
+        while (y > level.getMinBuildHeight() && level.isEmptyBlock(new net.minecraft.core.BlockPos(x, y, z))) {
+            y--;
+        }
+        
+        // 如果找到了地面，返回地面上的位置
+        if (y > level.getMinBuildHeight()) {
+            // 确保玩家站在地面上方
+            return new net.minecraft.core.BlockPos(x, y + 1, z);
+        }
+        
+        // 如果没有找到安全位置，返回原始出生点
+        return pos;
     }
     
     private static int listWorlds(CommandContext<CommandSourceStack> context) {

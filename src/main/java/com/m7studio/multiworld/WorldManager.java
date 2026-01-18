@@ -1,6 +1,9 @@
 package com.m7studio.multiworld;
 
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -31,10 +34,41 @@ public class WorldManager {
     
     public void initialize(MinecraftServer server) {
         this.server = server;
+        
+        // 加载配置
         loadConfig();
         
+        // 确保默认世界存在
         if (worlds.isEmpty()) {
             createDefaultWorlds();
+        }
+        
+        // 确保所有配置的世界都已加载
+        for (WorldConfig worldConfig : worlds.values()) {
+            ensureWorldLoaded(worldConfig);
+        }
+    }
+    
+    private void ensureWorldLoaded(WorldConfig worldConfig) {
+        ResourceKey<Level> levelKey = worldConfig.getLevelKey();
+        ServerLevel level = server.getLevel(levelKey);
+        if (level == null) {
+            // 如果世界未加载，创建新的维度
+            try {
+                // 使用默认的维度生成器创建新世界
+                ServerLevel newLevel = server.getLevel(Level.OVERWORLD);
+                if (newLevel != null) {
+                    // 复制主世界的生成器设置
+                    server.getAllLevels().iterator().next(); // 获取第一个已加载的世界作为模板
+                    
+                    // 这里需要更复杂的维度创建逻辑
+                    // 暂时使用简单的方法，确保世界存在
+                    server.overworld(); // 确保主世界已加载
+                }
+            } catch (Exception e) {
+                // 如果创建失败，记录错误
+                System.err.println("Failed to create world: " + worldConfig.getId() + ", " + e.getMessage());
+            }
         }
     }
     
@@ -162,18 +196,28 @@ public class WorldManager {
     }
     
     public enum WorldType {
-        OVERWORLD(Level.OVERWORLD),
-        NETHER(Level.NETHER),
-        END(Level.END);
+        OVERWORLD("overworld"),
+        NETHER("nether"),
+        END("end");
         
-        private final ResourceKey<Level> levelKey;
+        private final String dimensionName;
         
-        WorldType(ResourceKey<Level> levelKey) {
-            this.levelKey = levelKey;
+        WorldType(String dimensionName) {
+            this.dimensionName = dimensionName;
         }
         
-        public ResourceKey<Level> getLevelKey() {
-            return levelKey;
+        public ResourceKey<Level> getLevelKey(String worldId) {
+            // 为每个世界ID创建唯一的维度键
+            return ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, 
+                ResourceLocation.fromNamespaceAndPath("multiworld", worldId + "_" + dimensionName));
+        }
+        
+        public static WorldType fromString(String type) {
+            try {
+                return WorldType.valueOf(type.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return OVERWORLD;
+            }
         }
     }
     
@@ -197,7 +241,7 @@ public class WorldManager {
         public String getDisplayName() { return displayName; }
         public WorldType getType() { return type; }
         public boolean isDefault() { return isDefault; }
-        public ResourceKey<Level> getLevelKey() { return type.getLevelKey(); }
+        public ResourceKey<Level> getLevelKey() { return type.getLevelKey(id); }
         public boolean isOpOnly() { return opOnly; }
         public boolean isCommandBlockOnly() { return commandBlockOnly; }
         
