@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="multiworld"
+version="1.0.0"
+displayName="MultiWorld Transport"
+description="A Minecraft Forge mod that allows multiple world transportation within the same server"
+authors="m7studio"
+
+[[dependencies.multiworld]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.15,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.multiworld]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
